@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nikon Studio Photobooth Pro — Tether &amp; Live Capture</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter, Plus Jakarta Sans & Wedding Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Phosphor Icons & FontAwesome -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- QRCode.js untuk QR Sesi Google Drive -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        nikon: {
+                            yellow: '#FFE600',
+                            gold: '#E5CE00',
+                            dark: '#0B0B0D',
+                            panel: '#141418',
+                            card: '#1C1C22',
+                            border: '#2A2A33'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0B0B0D;
+            color: #F4F4F5;
+            overflow-x: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141418;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2E2E38;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #FFE600;
+        }
+
+        /* Flash Effect saat pemotretan */
+        @keyframes cameraFlash {
+            0% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .flash-active {
+            animation: cameraFlash 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Print Media Query untuk cetak 1 halaman penuh tanpa terpotong */
+        @page {
+            margin: 0;
+        }
+        @media print {
+            html, body {
+                width: 100%;
+                height: 100%;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+                background: white !important;
+            }
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: fixed;
+                inset: 0;
+                width: 100vw;
+                height: 100vh;
+                display: flex !important;
+                align-items: center;
+                justify-content: center;
+                background: white;
+                margin: 0;
+                padding: 0;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            #print-image {
+                width: 100vw;
+                height: 100vh;
+                object-fit: contain;
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-nikon-yellow selection:text-black">
+
+    <!-- Flash Overlay -->
+    <div id="flash-overlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 z-50"></div>
+
+    <!-- Area Khusus Print -->
+    <div id="print-area" class="hidden">
+        <img id="print-image" alt="Print Output">
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-nikon-panel border-b border-nikon-border px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+            <!-- Nikon Accent Badge -->
+            <div class="w-10 h-10 rounded-xl bg-nikon-yellow text-black flex items-center justify-center font-display font-extrabold text-lg shadow-lg shadow-nikon-yellow/20">
+                <i class="ph-fill ph-aperture text-2xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-display font-bold text-base sm:text-lg tracking-tight text-white">NIKON STUDIO PHOTOBOOTH</h1>
+                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-nikon-yellow/15 text-nikon-yellow border border-nikon-yellow/30">PRO TETHER</span>
+                </div>
+                <p class="text-xs text-zinc-400 hidden sm:block">Koneksi Tethering Nikon (NX Tether / digiCamControl) &amp; HDMI Capture Card</p>
+            </div>
+        </div>
+
+        <!-- Camera Status & Quick Controls -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div id="camera-status-badge" class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-nikon-card border border-nikon-border text-xs">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span id="status-dot" class="status-ring relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400"></span>
+                </span>
+                <span id="status-text" class="font-medium text-zinc-200">Menunggu Koneksi Nikon</span>
+            </div>
+
+            <button onclick="toggleSound()" id="btn-sound" class="p-2.5 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-zinc-300 transition-colors" title="Suara Shutter &amp; Timer">
+                <i id="icon-sound" class="ph-fill ph-speaker-high text-base text-nikon-yellow"></i>
+            </button>
+
+            <button onclick="openGuideModal()" class="px-3 py-2 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-colors">
+                <i class="ph-bold ph-plugs-connected text-nikon-yellow text-sm"></i>
+                <span class="hidden md:inline">Panduan Koneksi Nikon</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
+
+        <!-- LEFT COLUMN: Camera Input & Live Monitor (5 cols on lg) -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- Connection Mode Card -->
+            <div class="bg-nikon-panel border border-nikon-border rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                        <i class="ph-fill ph-camera text-nikon-yellow text-base"></i>
+                        1. Sumber Kamera Nikon
+                    </h2>
+                    <!-- Mode Switcher -->
+                    <div class="flex bg-nikon-dark p-1 rounded-xl border border-nikon-border text-xs">
+                        <button onclick="switchCaptureMode('tether')" id="tab-tether" class="px-3 py-1.5 rounded-lg font-semibold bg-nikon-yellow text-black transition-all">
+                            Tether Folder
+                        </button>
+                        <button onclick="switchCaptureMode('webcam')" id="tab-webcam" class="px-3 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white transition-all">
+                            HDMI / Webcam
+                        </button>
+                    </div>
+                </div>
+
+                <!-- MODE A: NIKON TETHER FOLDER WATCHER -->
+                <div id="panel-tether" class="space-y-3">
+                    <div class="p-3 rounded-xl bg-nikon-card/80 border border-nikon-border/80 text-xs text-zinc-300 leading-relaxed">
+                        <p class="font-semibold text-nikon-yellow mb-1 flex items-center gap-1.5">
+                            <i class="ph-fill ph-lightning"></i> Otomatis Tangkap Jepretan Kamera Nikon
+                        </p>
+                        Hubungkan kamera Nikon ke laptop via USB menggunakan <span class="text-white font-medium">Nikon NX Tether</span> atau <span class="text-white font-medium">digiCamControl</span>, lalu pilih folder output yang sama di bawah ini. Setiap Anda menekan shutter kamera, foto langsung masuk ke slot aktif!
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="selectTetherFolder()" id="btn-select-folder" class="flex-1 min-w-[200px] py-3 px-4 rounded-xl bg-nikon-yellow hover:bg-nikon-gold text-black font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-lg shadow-nikon-yellow/10 active:scale-[0.99]">
+                            <i class="ph-bold ph-folder-open text-lg"></i>
+                            <span id="btn-folder-label">Pilih Folder Tethering Nikon</span>
+                        </button>
+                        <button onclick="openInNewTab()" id="btn-open-tab" class="hidden py-3 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all" title="Buka di tab penuh agar pemantau folder real-time berjalan penuh">
+                            <i class="ph-bold ph-arrow-square-out text-base text-nikon-yellow"></i>
+                            <span>Buka Tab Penuh</span>
+                        </button>
+                        <button onclick="manualRefreshFolder()" id="btn-refresh-folder" class="hidden p-3 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-zinc-200" title="Scan Ulang Folder">
+                            <i class="ph-bold ph-arrows-clockwise text-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- Hidden Fallback Input untuk mode iframe / browser non-FSA -->
+                    <input type="file" id="fallback-folder-input" webkitdirectory directory multiple accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFallbackFolderSelect(event)">
+
+                    <div id="tether-folder-info" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs">
+                        <div class="flex items-center gap-2 truncate">
+                            <i class="ph-fill ph-check-circle text-emerald-400 text-base shrink-0"></i>
+                            <span class="text-zinc-300 truncate">Folder aktif: <strong id="folder-name-display" class="text-white">Nikon_Output</strong></span>
+                        </div>
+                        <span id="watched-count" class="text-[11px] font-mono text-emerald-400 shrink-0 ml-2">0 file</span>
+                    </div>
+                </div>
+
+                <!-- MODE B: HDMI CAPTURE CARD / WEBCAM LIVE VIEW -->
+                <div id="panel-webcam" class="hidden space-y-3">
+                    <!-- Tombol Cepat Khusus iPad / Android / Tablet -->
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button type="button" onclick="startFacingCamera('user')" class="py-2.5 px-3 rounded-xl bg-nikon-yellow hover:bg-nikon-gold text-black font-bold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-nikon-yellow/10">
+                            <i class="ph-bold ph-camera-rotate text-base"></i>
+                            <span>Kamera Depan</span>
+                        </button>
+                        <button type="button" onclick="startFacingCamera('environment')" class="py-2.5 px-3 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-white font-semibold flex items-center justify-center gap-1.5 transition-all">
+                            <i class="ph-bold ph-camera text-base text-nikon-yellow"></i>
+                            <span>Kamera Belakang</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <select id="camera-select" onchange="startSelectedCamera()" class="flex-1 bg-nikon-card border border-nikon-border rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-nikon-yellow">
+                            <option value="">-- Pilih Perangkat HDMI Capture / Webcam --</option>
+                        </select>
+                        <button onclick="requestAndRefreshCameras()" class="px-3 py-2.5 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-zinc-200 text-xs font-medium flex items-center gap-1 shrink-0" title="Minta Izin &amp; Muat Daftar Kamera">
+                            <i class="ph-bold ph-arrows-clockwise text-base text-nikon-yellow"></i>
+                            <span class="hidden sm:inline">Muat</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleMirror()" id="btn-mirror" class="px-3 py-1.5 rounded-lg bg-nikon-card border border-nikon-border text-zinc-300 hover:text-white flex items-center gap-1.5">
+                                <i class="ph-bold ph-flip-horizontal"></i> Mirror
+                            </button>
+                            <button onclick="toggleGridOverlay()" id="btn-grid" class="px-3 py-1.5 rounded-lg bg-nikon-card border border-nikon-border text-zinc-300 hover:text-white flex items-center gap-1.5">
+                                <i class="ph-bold ph-grid-four"></i> Grid
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-zinc-400">Timer:</span>
+                            <select id="timer-select" onchange="updateTimerSetting(this.value)" class="bg-nikon-card border border-nikon-border rounded-lg px-2 py-1 text-white">
+                                <option value="0">0s (Langsung)</option>
+                                <option value="3" selected>3 Detik</option>
+                                <option value="5">5 Detik</option>
+                                <option value="10">10 Detik</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Monitor / Last Captured Preview Box -->
+            <div class="bg-nikon-panel border border-nikon-border rounded-2xl p-4 flex-1 flex flex-col shadow-xl">
+                <div class="flex items-center justify-between mb-2.5 gap-2">
+                    <span class="text-xs font-semibold text-zinc-300 flex items-center gap-1.5 truncate">
+                        <i class="ph-fill ph-monitor text-nikon-yellow shrink-0"></i>
+                        <span id="monitor-title" class="truncate">Monitor Live / Pratinjau Jepretan Terakhir</span>
+                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="active-slot-indicator" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-nikon-yellow/15 text-nikon-yellow border border-nikon-yellow/30">
+                            Slot Target: Pose #1
+                        </span>
+                        <button type="button" onclick="toggleMonitorFullscreen()" id="btn-monitor-fullscreen" class="px-2.5 py-1 rounded-lg bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-zinc-200 hover:text-nikon-yellow text-[11px] font-semibold flex items-center gap-1 transition-colors" title="Tampilkan Monitor Live Layar Penuh">
+                            <i class="ph-bold ph-corners-out text-sm text-nikon-yellow"></i>
+                            <span class="hidden sm:inline">Full Screen</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Viewport (Mendukung Mode Normal & Full Screen) -->
+                <div id="monitor-viewport" class="relative w-full aspect-[4/3] bg-black rounded-xl overflow-hidden border border-nikon-border flex items-center justify-center group">
+                    <!-- Video Stream (for HDMI/Webcam mode) -->
+                    <video id="live-video" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+                    
+                    <!-- Last Tether Photo Preview (for Tether mode) -->
+                    <img id="tether-preview-img" class="w-full h-full object-contain hidden" alt="Tether Preview">
+
+                    <!-- Empty State Placeholder -->
+                    <div id="monitor-placeholder" class="text-center p-6 max-w-xs">
+                        <div class="w-14 h-14 rounded-2xl bg-nikon-card border border-nikon-border flex items-center justify-center mx-auto mb-3 text-nikon-yellow">
+                            <i class="ph-duotone ph-camera-plus text-3xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-white mb-1">Siap Menerima Foto Nikon</p>
+                        <p class="text-xs text-zinc-400">Pilih folder tethering di atas atau hubungkan kabel HDMI Capture Card untuk mulai memotret.</p>
+                    </div>
+
+                    <!-- Rule of Thirds Grid -->
+                    <div id="rule-of-thirds" class="hidden absolute inset-0 pointer-events-none grid grid-cols-3 grid-rows-3">
+                        <div class="border-r border-b border-white/25"></div>
+                        <div class="border-r border-b border-white/25"></div>
+                        <div class="border-b border-white/25"></div>
+                        <div class="border-r border-b border-white/25"></div>
+                        <div class="border-r border-b border-white/25"></div>
+                        <div class="border-b border-white/25"></div>
+                        <div class="border-r border-white/25"></div>
+                        <div class="border-r border-white/25"></div>
+                        <div></div>
+                    </div>
+
+                    <!-- Countdown Overlay -->
+                    <div id="countdown-overlay" class="hidden absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center z-20">
+                        <span id="countdown-number" class="font-display font-extrabold text-7xl sm:text-9xl text-nikon-yellow drop-shadow-[0_4px_24px_rgba(255,230,0,0.6)]">3</span>
+                        <span id="countdown-sub" class="text-xs sm:text-base font-semibold uppercase tracking-widest text-white mt-2">Bersiap Pose!</span>
+                    </div>
+
+                    <!-- HUD Kontrol Khusus Saat Monitor Mode Full Screen -->
+                    <div id="fullscreen-hud" class="hidden absolute inset-x-0 bottom-0 p-4 sm:p-6 bg-gradient-to-t from-black/90 via-black/55 to-transparent flex flex-wrap items-center justify-between gap-2.5 z-30">
+                        <div class="flex items-center gap-2 bg-black/75 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-2xl">
+                            <span class="w-2.5 h-2.5 rounded-full bg-nikon-yellow animate-pulse"></span>
+                            <span id="fs-slot-label" class="text-xs sm:text-sm font-bold text-white">Slot Target: Pose #1</span>
+                        </div>
+
+                        <button type="button" onclick="triggerCaptureAction()" class="py-3 px-5 sm:py-3.5 sm:px-8 rounded-2xl bg-nikon-yellow hover:bg-nikon-gold text-black font-display font-extrabold text-xs sm:text-base flex items-center justify-center gap-2 shadow-2xl shadow-nikon-yellow/30 transition-all active:scale-95">
+                            <i class="ph-fill ph-camera text-lg sm:text-xl"></i>
+                            <span id="fs-capture-text">Jepret / Mulai Sesi Otomatis</span>
+                        </button>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="toggleFullscreenFitMode()" id="btn-fs-fit" class="py-3 px-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/15 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 backdrop-blur-md transition-all" title="Ubah penyesuaian gambar ke layar (Isi Layar / Utuh)">
+                                <i class="ph-bold ph-arrows-out-simple text-base text-nikon-yellow"></i>
+                                <span id="fs-fit-label">Penuhi Layar</span>
+                            </button>
+
+                            <button type="button" onclick="toggleMonitorFullscreen()" class="py-3 px-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/15 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 backdrop-blur-md transition-all">
+                                <i class="ph-bold ph-corners-in text-base text-nikon-yellow"></i>
+                                <span>Keluar</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Triggers -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
+                    <button onclick="triggerCaptureAction()" id="btn-main-capture" class="col-span-2 sm:col-span-2 py-3 px-4 rounded-xl bg-nikon-yellow hover:bg-nikon-gold text-black font-display font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-nikon-yellow/15 transition-all active:scale-[0.98]">
+                        <i class="ph-fill ph-camera text-lg"></i>
+                        <span id="btn-capture-text">Jepret / Mulai Sesi Otomatis</span>
+                    </button>
+
+                    <!-- Manual Upload Backup per Slot -->
+                    <label class="cursor-pointer py-3 px-3 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph-bold ph-upload-simple text-base text-nikon-yellow"></i>
+                        <span>Muat Manual</span>
+                        <input type="file" id="manual-file-input" accept="image/*" multiple class="hidden" onchange="handleManualFileUpload(event)">
+                    </label>
+                </div>
+
+                <!-- Pose Slots Quick Strip -->
+                <div class="mt-4 pt-3 border-t border-nikon-border">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Slot Pose Sesi Ini (Klik untuk Retake)</span>
+                        <button onclick="resetAllSlots()" class="text-[11px] font-semibold text-red-400 hover:text-red-300 flex items-center gap-1">
+                            <i class="ph-bold ph-trash"></i> Reset Sesi
+                        </button>
+                    </div>
+                    <div id="slots-thumbnail-bar" class="grid grid-cols-4 gap-2">
+                        <!-- Diisi dinamis oleh JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CENTER COLUMN: Live Photobooth Template Canvas (4 cols on lg) -->
+        <section class="lg:col-span-4 flex flex-col items-center justify-between bg-nikon-panel border border-nikon-border rounded-2xl p-4 shadow-xl">
+            <div class="w-full flex items-center justify-between mb-2">
+                <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                    <i class="ph-fill ph-layout text-nikon-yellow text-base"></i>
+                    Pratinjau Hasil Cetak
+                </h2>
+                <span id="print-dimension-label" class="text-[11px] font-mono text-zinc-400 bg-nikon-card px-2.5 py-1 rounded-lg border border-nikon-border">
+                    4R (10×15 cm • Portrait)
+                </span>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-1 w-full flex items-center justify-center py-2 overflow-hidden">
+                <div class="relative shadow-2xl shadow-black/80 rounded-lg overflow-hidden border border-zinc-700/70 bg-zinc-900 flex items-center justify-center max-h-[66vh]">
+                    <canvas id="photobooth-canvas" class="max-w-full max-h-[64vh] w-auto h-auto block"></canvas>
+                </div>
+            </div>
+
+            <!-- Export & Print Actions -->
+            <div class="w-full grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-nikon-border">
+                <button onclick="downloadFinalPhoto()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-emerald-950/50">
+                    <i class="ph-bold ph-download-simple text-base"></i>
+                    <span>Simpan JPG</span>
+                </button>
+                <button onclick="printFinalPhoto()" class="py-2.5 px-3 rounded-xl bg-nikon-yellow hover:bg-nikon-gold text-black font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-nikon-yellow/15">
+                    <i class="ph-bold ph-printer text-base"></i>
+                    <span>Cetak</span>
+                </button>
+                <button onclick="openQRModal()" class="py-2.5 px-3 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-nikon-border text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all">
+                    <i class="ph-bold ph-qr-code text-base text-nikon-yellow"></i>
+                    <span>QR Sesi</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Template, Filter & Branding Settings (3 cols on lg) -->
+        <section class="lg:col-span-3 flex flex-col gap-4">
+            
+            <!-- Layout & Paper Size -->
+            <div class="bg-nikon-panel border border-nikon-border rounded-2xl p-4 shadow-xl space-y-3">
+                <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                    <i class="ph-fill ph-sliders-horizontal text-nikon-yellow text-base"></i>
+                    2. Ukuran &amp; Orientasi Kertas
+                </h2>
+
+                <!-- Paper Format -->
+                <div>
+                    <label class="block text-[11px] font-medium text-zinc-400 mb-1.5">Ukuran Kertas Cetak</label>
+                    <div class="grid grid-cols-3 gap-1.5 text-xs">
+                        <button onclick="setPaperSize('4R')" id="paper-4R" class="py-2 px-2 rounded-xl font-semibold bg-nikon-yellow text-black border border-nikon-yellow transition-all">
+                            4R (10×15)
+                        </button>
+                        <button onclick="setPaperSize('STRIP')" id="paper-STRIP" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 transition-all">
+                            Strip 5×15
+                        </button>
+                        <button onclick="setPaperSize('8R')" id="paper-8R" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 transition-all">
+                            8R / A4
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Orientasi Kertas: Portrait vs Landscape -->
+                <div>
+                    <label class="block text-[11px] font-medium text-zinc-400 mb-1.5">Orientasi Kertas</label>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button onclick="setPaperOrientation('portrait')" id="orient-portrait" class="py-2 px-3 rounded-xl font-semibold bg-nikon-yellow text-black border border-nikon-yellow flex items-center justify-center gap-1.5 transition-all">
+                            <i class="ph-bold ph-device-mobile text-sm"></i> Portrait (Tegak)
+                        </button>
+                        <button onclick="setPaperOrientation('landscape')" id="orient-landscape" class="py-2 px-3 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex items-center justify-center gap-1.5 transition-all">
+                            <i class="ph-bold ph-device-mobile-camera rotate-90 text-sm"></i> Landscape (Mendatar)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pose Layout -->
+                <div>
+                    <label class="block text-[11px] font-medium text-zinc-400 mb-1.5">Susunan Pose</label>
+                    <div class="grid grid-cols-2 gap-1.5 text-xs">
+                        <button onclick="setLayout('1-full')" id="layout-1-full" class="py-2 px-2.5 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 text-left flex items-center gap-2">
+                            <i class="ph-bold ph-square"></i> 1 Pose Full
+                        </button>
+                        <button onclick="setLayout('2-vertical')" id="layout-2-vertical" class="py-2 px-2.5 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 text-left flex items-center gap-2">
+                            <i class="ph-bold ph-rows"></i> 2 Pose
+                        </button>
+                        <button onclick="setLayout('3-strip')" id="layout-3-strip" class="py-2 px-2.5 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 text-left flex items-center gap-2">
+                            <i class="ph-bold ph-list"></i> 3 Pose
+                        </button>
+                        <button onclick="setLayout('4-grid')" id="layout-4-grid" class="py-2 px-2.5 rounded-xl font-semibold bg-nikon-yellow/15 text-nikon-yellow border border-nikon-yellow/50 text-left flex items-center gap-2">
+                            <i class="ph-bold ph-squares-four"></i> 4 Grid 2×2
+                        </button>
+                        <button onclick="setLayout('4-strip')" id="layout-4-strip" class="col-span-2 py-2 px-2.5 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 text-left flex items-center gap-2">
+                            <i class="ph-bold ph-columns"></i> 4 Pose Strip (4×1 / 1×4)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter & Frame Styling -->
+            <div class="bg-nikon-panel border border-nikon-border rounded-2xl p-4 shadow-xl space-y-3 flex-1 overflow-y-auto">
+                <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                    <i class="ph-fill ph-sparkle text-nikon-yellow text-base"></i>
+                    3. Motif Frame Belakang &amp; Filter
+                </h2>
+
+                <!-- Motif Frame Belakang (Background Patterns) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-[11px] font-medium text-zinc-400">Motif Frame Belakang (Background)</label>
+                        <span id="active-theme-badge" class="text-[10px] font-semibold text-nikon-yellow">Polos Klasik</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                        <button onclick="setFrameTheme('solid')" id="theme-solid" class="py-2 px-2 rounded-xl font-semibold bg-nikon-yellow text-black border border-nikon-yellow flex flex-col items-center gap-1 transition-all">
+                            <span class="w-6 h-4 rounded bg-white border border-zinc-400 block"></span>
+                            <span>Polos Klasik</span>
+                        </button>
+                        <button onclick="setFrameTheme('luxury-gold')" id="theme-luxury-gold" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex flex-col items-center gap-1 transition-all">
+                            <span class="w-6 h-4 rounded bg-white border-2 border-[#C9A227] block"></span>
+                            <span>Luxury Gold</span>
+                        </button>
+                        <button onclick="setFrameTheme('floral-wedding')" id="theme-floral-wedding" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex flex-col items-center gap-1 transition-all">
+                            <span class="w-6 h-4 rounded bg-pink-50 border border-pink-400 flex items-center justify-center text-[9px] text-pink-500">✿</span>
+                            <span>Floral</span>
+                        </button>
+                        <button onclick="setFrameTheme('film-strip')" id="theme-film-strip" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex flex-col items-center gap-1 transition-all">
+                            <span class="w-6 h-4 rounded bg-white border-x-[3px] border-dashed border-zinc-800 block"></span>
+                            <span>Rol Film</span>
+                        </button>
+                        <button onclick="setFrameTheme('neon-party')" id="theme-neon-party" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex flex-col items-center gap-1 transition-all">
+                            <span class="w-6 h-4 rounded bg-sky-50 border-2 border-sky-500 block"></span>
+                            <span>Neon Party</span>
+                        </button>
+                        <button onclick="setFrameTheme('confetti')" id="theme-confetti" class="py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex flex-col items-center gap-1 transition-all">
+                            <span class="w-6 h-4 rounded bg-white border border-amber-400 flex items-center justify-center text-[8px] text-pink-500">✦✦</span>
+                            <span>Confetti</span>
+                        </button>
+                    </div>
+
+                    <!-- Upload Manual Gambar Background Belakang -->
+                    <div class="mt-2 flex items-center gap-1.5">
+                        <label class="flex-1 cursor-pointer px-3 py-2 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-dashed border-zinc-700 text-[11px] text-zinc-300 flex items-center justify-center gap-2 transition-colors">
+                            <i class="ph-bold ph-image text-sm text-nikon-yellow"></i>
+                            <span id="bg-image-file-label" class="truncate">Upload Background Manual (JPG/PNG)</span>
+                            <input type="file" id="custom-bg-image-input" accept="image/*" class="hidden" onchange="handleCustomBgUpload(event)">
+                        </label>
+                        <button id="btn-remove-bg-image" onclick="removeCustomBg()" class="hidden p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20" title="Hapus Gambar Background">
+                            <i class="ph-bold ph-x text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Color Grading Filters -->
+                <div>
+                    <label class="block text-[11px] font-medium text-zinc-400 mb-1.5">Filter Warna Foto</label>
+                    <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                        <button onclick="setFilter('none')" id="filter-none" class="py-1.5 px-2 rounded-lg font-semibold bg-nikon-yellow text-black">Original</button>
+                        <button onclick="setFilter('vivid')" id="filter-vivid" class="py-1.5 px-2 rounded-lg font-medium bg-nikon-card text-zinc-300 border border-nikon-border">Vivid</button>
+                        <button onclick="setFilter('warm')" id="filter-warm" class="py-1.5 px-2 rounded-lg font-medium bg-nikon-card text-zinc-300 border border-nikon-border">Warm</button>
+                        <button onclick="setFilter('bw')" id="filter-bw" class="py-1.5 px-2 rounded-lg font-medium bg-nikon-card text-zinc-300 border border-nikon-border">B&amp;W</button>
+                        <button onclick="setFilter('glam')" id="filter-glam" class="col-span-2 py-1.5 px-2 rounded-lg font-medium bg-nikon-card text-zinc-300 border border-nikon-border">Soft Studio Glow</button>
+                    </div>
+                </div>
+
+                <!-- Frame Base Color -->
+                <div>
+                    <label class="block text-[11px] font-medium text-zinc-400 mb-1.5">Warna Dasar Bingkai</label>
+                    <div class="flex items-center gap-2">
+                        <button onclick="setFrameColor('#FFFFFF')" class="w-7 h-7 rounded-full bg-white border-2 border-nikon-yellow shadow" title="Putih Bersih"></button>
+                        <button onclick="setFrameColor('#121215')" class="w-7 h-7 rounded-full bg-zinc-900 border border-zinc-600 shadow" title="Hitam Studio"></button>
+                        <button onclick="setFrameColor('#FFE600')" class="w-7 h-7 rounded-full bg-nikon-yellow border border-zinc-600 shadow" title="Nikon Yellow"></button>
+                        <button onclick="setFrameColor('#F5EFE6')" class="w-7 h-7 rounded-full bg-[#F5EFE6] border border-zinc-600 shadow" title="Cream Wedding"></button>
+                        <button onclick="setFrameColor('#FCE7F3')" class="w-7 h-7 rounded-full bg-pink-100 border border-zinc-600 shadow" title="Soft Blush"></button>
+                        <input type="color" id="custom-frame-color" value="#FFFFFF" onchange="setFrameColor(this.value)" class="w-7 h-7 rounded-lg bg-transparent border-0 cursor-pointer" title="Pilih Warna Bebas">
+                    </div>
+                </div>
+
+                <!-- Warna Tulisan Bawah (Auto / Manual Kontras) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-[11px] font-medium text-zinc-400">Warna Tulisan Bawah</label>
+                        <span id="text-color-mode-badge" class="text-[10px] font-semibold text-nikon-yellow">Otomatis (Kontras)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="setTextColorMode('auto')" id="btn-text-auto" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-nikon-yellow text-black border border-nikon-yellow transition-all" title="Otomatis menyesuaikan kecerahan background">
+                            Auto
+                        </button>
+                        <button onclick="setTextColorManual('#18181B')" class="w-6 h-6 rounded-full bg-zinc-900 border border-zinc-500 shadow" title="Teks Hitam"></button>
+                        <button onclick="setTextColorManual('#FFFFFF')" class="w-6 h-6 rounded-full bg-white border border-zinc-500 shadow" title="Teks Putih"></button>
+                        <button onclick="setTextColorManual('#D4AF37')" class="w-6 h-6 rounded-full bg-[#D4AF37] border border-zinc-500 shadow" title="Teks Emas"></button>
+                        <button onclick="setTextColorManual('#FFE600')" class="w-6 h-6 rounded-full bg-nikon-yellow border border-zinc-500 shadow" title="Teks Nikon Yellow"></button>
+                        <input type="color" id="custom-text-color" value="#18181B" onchange="setTextColorManual(this.value)" class="w-6 h-6 rounded-lg bg-transparent border-0 cursor-pointer" title="Pilih Warna Tulisan Bebas">
+                    </div>
+                </div>
+
+                <!-- Event Branding Text & Font -->
+                <div class="space-y-2 pt-1">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[11px] font-medium text-zinc-400">Judul Acara / Event</label>
+                            <select id="select-title-font" onchange="setTitleFont(this.value)" class="bg-nikon-card border border-nikon-border rounded-lg px-2 py-0.5 text-[10px] font-semibold text-nikon-yellow focus:outline-none focus:border-nikon-yellow" title="Pilih Gaya Font Judul">
+                                <option value="Playfair Display">Wedding Classic (Serif)</option>
+                                <option value="Great Vibes">Wedding Script (Kaligrafi)</option>
+                                <option value="Cinzel">Royal Luxury (Kapital)</option>
+                                <option value="Cormorant Garamond">Romantic Italic</option>
+                                <option value="Montserrat">Modern Gala (Sans)</option>
+                            </select>
+                        </div>
+                        <input type="text" id="input-event-title" value="WEDDING &amp; GALA NIGHT" oninput="updateTemplateText()" placeholder="Contoh: THE WEDDING OF RAKA &amp; DINA" class="w-full bg-nikon-card border border-nikon-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-nikon-yellow">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Subjudul / Tanggal</label>
+                            <input type="text" id="input-event-date" value="05 DESEMBER 2026" oninput="updateTemplateText()" class="w-full bg-nikon-card border border-nikon-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-nikon-yellow">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Watermark Studio</label>
+                            <input type="text" id="input-studio-name" value="NIKON STUDIO" oninput="updateTemplateText()" class="w-full bg-nikon-card border border-nikon-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-nikon-yellow">
+                        </div>
+                    </div>
+
+                    <!-- Upload Manual Logo Watermark Studio -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <label class="flex-1 cursor-pointer px-3 py-2 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-dashed border-zinc-700 text-[11px] text-zinc-300 flex items-center justify-center gap-2 transition-colors">
+                                <i class="ph-bold ph-stamp text-sm text-nikon-yellow"></i>
+                                <span id="studio-logo-file-label" class="truncate">Upload Logo Watermark Studio (PNG/JPG)</span>
+                                <input type="file" id="studio-logo-input" accept="image/*" class="hidden" onchange="handleStudioLogoUpload(event)">
+                            </label>
+                            <button id="btn-remove-studio-logo" onclick="removeStudioLogo()" class="hidden p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20" title="Hapus Logo Watermark Studio">
+                                <i class="ph-bold ph-x text-xs"></i>
+                            </button>
+                        </div>
+
+                        <!-- Kontrol Perkecil / Perbesar Ukuran Logo Watermark -->
+                        <div id="studio-logo-size-control" class="hidden flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-nikon-card border border-nikon-border">
+                            <span class="text-[10px] font-medium text-zinc-400 shrink-0">Ukuran Logo:</span>
+                            <button type="button" onclick="adjustStudioLogoScale(-0.15)" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 flex items-center justify-center transition-colors" title="Perkecil Logo">
+                                <i class="ph-bold ph-minus text-xs"></i>
+                            </button>
+                            <input type="range" id="slider-studio-logo-scale" min="0.5" max="2.5" step="0.05" value="1" oninput="setStudioLogoScale(this.value)" class="flex-1 h-1.5 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-nikon-yellow">
+                            <button type="button" onclick="adjustStudioLogoScale(0.15)" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 flex items-center justify-center transition-colors" title="Perbesar Logo">
+                                <i class="ph-bold ph-plus text-xs"></i>
+                            </button>
+                            <span id="studio-logo-scale-label" class="text-[10px] font-mono font-bold text-nikon-yellow w-9 text-right shrink-0">100%</span>
+                        </div>
+                    </div>
+
+                    <!-- Pengaturan Google Drive Langsung Tanpa Drive PC -->
+                    <div class="pt-2 border-t border-nikon-border space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-[11px] font-semibold text-nikon-yellow flex items-center gap-1.5">
+                                <i class="ph-fill ph-google-drive-logo text-sm"></i>
+                                Direct Upload Google Drive (Cloud)
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="testGASConnection()" class="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 underline">
+                                    Tes Koneksi
+                                </button>
+                                <button type="button" onclick="openGASGuideModal()" class="text-[10px] font-bold text-sky-400 hover:text-sky-300 underline">
+                                    Cara Buat URL
+                                </button>
+                            </div>
+                        </div>
+                        <input type="url" id="input-gas-webhook" oninput="updateGASWebhookUrl(this.value)" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-nikon-card border border-nikon-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-nikon-yellow">
+
+                        <!-- Opsi Auto-Upload saat semua slot penuh -->
+                        <label class="flex items-center gap-2 cursor-pointer select-none pt-0.5">
+                            <input type="checkbox" id="chk-auto-upload-full" checked onchange="toggleAutoUploadOnFull(this.checked)" class="w-3.5 h-3.5 rounded accent-nikon-yellow cursor-pointer">
+                            <span class="text-[11px] text-zinc-300">Auto-Upload &amp; QR saat slot penuh</span>
+                        </label>
+
+                        <div class="pt-1">
+                            <label class="block text-[10px] font-medium text-zinc-400 mb-1">Link Folder Cadangan (Opsional jika tanpa Apps Script)</label>
+                            <input type="url" id="input-gdrive-url" oninput="updateGoogleDriveUrl(this.value)" placeholder="https://drive.google.com/drive/folders/..." class="w-full bg-nikon-card border border-nikon-border rounded-xl px-3 py-1.5 text-[11px] text-zinc-300 focus:outline-none focus:border-nikon-yellow">
+                        </div>
+                    </div>
+
+                    <!-- Custom PNG Frame Overlay Upload -->
+                    <div class="pt-1">
+                        <label class="block text-[11px] font-medium text-zinc-400 mb-1">Overlay Bingkai Depan (PNG Transparan)</label>
+                        <div class="flex items-center gap-1.5">
+                            <label class="flex-1 cursor-pointer px-3 py-2 rounded-xl bg-nikon-card hover:bg-zinc-800 border border-dashed border-zinc-700 text-[11px] text-zinc-300 flex items-center justify-center gap-2 transition-colors">
+                                <i class="ph-bold ph-frame-corners text-sm text-nikon-yellow"></i>
+                                <span id="overlay-file-label" class="truncate">Upload Bingkai Depan PNG</span>
+                                <input type="file" id="overlay-png-input" accept="image/png" class="hidden" onchange="handleOverlayUpload(event)">
+                            </label>
+                            <button id="btn-remove-overlay" onclick="removeOverlay()" class="hidden p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20" title="Hapus Overlay">
+                                <i class="ph-bold ph-x text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Reset Pengaturan Tersimpan -->
+                    <div class="pt-2 border-t border-nikon-border flex items-center justify-between text-[11px]">
+                        <span class="text-zinc-500 flex items-center gap-1">
+                            <i class="ph-fill ph-floppy-disk text-emerald-400"></i> Setting tersimpan otomatis
+                        </span>
+                        <button onclick="resetSavedSettings()" class="text-zinc-400 hover:text-red-400 underline transition-colors">
+                            Reset Default
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal Panduan Koneksi Kamera Nikon -->
+    <div id="guide-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-nikon-panel border border-nikon-border rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-nikon-border pb-3">
+                <h3 class="font-display font-bold text-base text-white flex items-center gap-2">
+                    <i class="ph-fill ph-camera text-nikon-yellow text-xl"></i>
+                    Cara Menghubungkan Kamera Nikon
+                </h3>
+                <button onclick="closeGuideModal()" class="p-1.5 rounded-lg bg-nikon-card text-zinc-400 hover:text-white">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs text-zinc-300 leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
+                <div class="p-3 rounded-xl bg-nikon-card border border-nikon-border">
+                    <p class="font-bold text-nikon-yellow mb-1">Metode 1: USB Tethering (Kualitas Asli Full-Res Kamera)</p>
+                    <ol class="list-decimal list-inside space-y-1 text-zinc-300">
+                        <li>Hubungkan kamera Nikon (Z Series / D750 / D7000 / dll) ke komputer via kabel USB.</li>
+                        <li>Buka aplikasi gratis <strong>Nikon NX Tether</strong> atau <strong>digiCamControl</strong>.</li>
+                        <li>Atur folder penyimpanan foto pada software tersebut (misal: <code class="text-nikon-yellow">C:\Photobooth_Nikon</code>).</li>
+                        <li>Di aplikasi web ini, klik <strong>Pilih Folder Tethering Nikon</strong> dan pilih folder yang sama.</li>
+                        <li>Tekan tombol shutter kamera — foto langsung muncul otomatis di slot!</li>
+                    </ol>
+                </div>
+
+                <div class="p-3 rounded-xl bg-nikon-card border border-nikon-border">
+                    <p class="font-bold text-sky-400 mb-1">Metode 2: HDMI Capture Card / digiCamControl Virtual Webcam</p>
+                    <ol class="list-decimal list-inside space-y-1 text-zinc-300">
+                        <li>Sambungkan kabel HDMI dari kamera ke <strong>USB HDMI Capture Card</strong> (atau aktifkan <em>Virtual Webcam</em> di digiCamControl).</li>
+                        <li>Pilih tab <strong>HDMI / Webcam</strong> di aplikasi ini, lalu pilih perangkat kamera yang terdeteksi.</li>
+                        <li>Gunakan tombol <strong>Jepret / Mulai Sesi Otomatis</strong> untuk hitung mundur otomatis per pose.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button onclick="closeGuideModal()" class="px-5 py-2 rounded-xl bg-nikon-yellow text-black font-bold text-xs">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Panduan Google Apps Script (Direct Upload tanpa PC Drive) -->
+    <div id="gas-guide-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-nikon-panel border border-nikon-border rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-nikon-border pb-3">
+                <h3 class="font-display font-bold text-base text-white flex items-center gap-2">
+                    <i class="ph-fill ph-google-drive-logo text-nikon-yellow text-xl"></i>
+                    Upload Langsung ke Google Drive (Tanpa Drive PC)
+                </h3>
+                <button onclick="closeGASGuideModal()" class="p-1.5 rounded-lg bg-nikon-card text-zinc-400 hover:text-white">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs text-zinc-300 leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
+                <p>Dengan <strong>Google Apps Script</strong> gratis, aplikasi photobooth ini langsung mengirim foto ke Google Drive Anda lewat internet dan membuat <strong>QR Code khusus per foto tamu</strong>:</p>
+                <ol class="list-decimal list-inside space-y-1.5 text-zinc-300">
+                    <li>Buka <a href="https://script.google.com" target="_blank" class="text-nikon-yellow underline font-semibold">script.google.com</a> dan klik <strong>New Project (Project Baru)</strong>.</li>
+                    <li>Hapus semua isi editor, lalu <strong>Salin &amp; Tempel</strong> kode di bawah ini:</li>
+                </ol>
+
+                <div class="relative">
+                    <pre id="gas-script-code" class="bg-black/90 border border-zinc-800 rounded-xl p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto select-all">function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var folderName = "Photobooth_Nikon_Results";
+  var folders = DriveApp.getFoldersByName(folderName);
+  var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+  folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var bytes = Utilities.base64Decode(data.imageBase64);
+  var blob = Utilities.newBlob(bytes, "image/jpeg", data.fileName);
+  var file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: "success",
+    fileUrl: file.getUrl(),
+    folderUrl: folder.getUrl()
+  })).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                    <button onclick="copyGASScript()" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-nikon-yellow text-black font-bold text-[10px] hover:bg-nikon-gold">
+                        Salin Kode
+                    </button>
+                </div>
+
+                <ol start="3" class="list-decimal list-inside space-y-1.5 text-zinc-300">
+                    <li>Klik tombol biru <strong>Deploy</strong> &rarr; <strong>New deployment</strong> &rarr; pilih tipe <strong>Web app</strong>.</li>
+                    <li>Pada bagian <em>Who has access</em>, ubah menjadi <strong>Anyone (Siapa saja)</strong>, lalu klik <strong>Deploy</strong> &amp; izinkan akses Drive.</li>
+                    <li>Salin <strong>Web app URL</strong> (<code class="text-nikon-yellow">https://script.google.com/macros/s/.../exec</code>) dan tempelkan ke kolom <strong>Direct Upload Google Drive</strong> di aplikasi ini.</li>
+                </ol>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button onclick="closeGASGuideModal()" class="px-5 py-2 rounded-xl bg-nikon-yellow text-black font-bold text-xs">
+                    Selesai
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal QR Sesi Google Drive -->
+    <div id="qr-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-nikon-panel border border-nikon-border rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-nikon-border pb-3">
+                <h3 class="font-display font-bold text-base text-white flex items-center gap-2">
+                    <i class="ph-fill ph-google-drive-logo text-nikon-yellow text-lg"></i>
+                    Pratinjau Cetak &amp; QR Google Drive
+                </h3>
+                <button onclick="closeQRModal()" class="p-1.5 rounded-lg bg-nikon-card text-zinc-400 hover:text-white">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <!-- Grid 2 Kolom: Kiri = Pratinjau Hasil Cetak, Kanan = QR Code & Kontrol -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                <!-- Kolom Kiri: Pratinjau Hasil Cetak Sesi Ini -->
+                <div class="sm:col-span-6 bg-nikon-dark/90 border border-nikon-border rounded-2xl p-3 flex flex-col items-center justify-center h-full">
+                    <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="ph-fill ph-image text-nikon-yellow"></i> Pratinjau Hasil Cetak
+                    </span>
+                    <div class="rounded-lg overflow-hidden border border-zinc-700/80 shadow-xl bg-white max-h-[44vh] flex items-center justify-center">
+                        <img id="qr-print-preview-img" alt="Pratinjau Hasil Cetak" class="max-h-[42vh] w-auto h-auto object-contain block">
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: QR Code, Status Upload & Tombol Aksi -->
+                <div class="sm:col-span-6 flex flex-col items-center text-center space-y-3">
+                    <div class="bg-white p-3.5 rounded-2xl inline-block shadow-inner relative">
+                        <div id="qrcode-container"></div>
+                        <div id="qr-uploading-spinner" class="hidden absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center text-black p-2">
+                            <i class="ph-bold ph-spinner animate-spin text-2xl text-amber-500 mb-1"></i>
+                            <span class="text-[11px] font-bold">Mengunggah ke Drive...</span>
+                        </div>
+                    </div>
+
+                    <div id="qr-drive-status" class="w-full text-xs px-3 py-2 rounded-xl bg-nikon-card border border-nikon-border text-zinc-300">
+                        Scan QR di atas untuk membuka file foto di Google Drive.
+                    </div>
+
+                    <div class="w-full text-left space-y-1">
+                        <label class="block text-[11px] font-medium text-zinc-400">Link Tujuan QR Code:</label>
+                        <input type="url" id="modal-gdrive-input" oninput="updateGoogleDriveUrl(this.value)" placeholder="https://drive.google.com/..." class="w-full bg-nikon-card border border-nikon-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-nikon-yellow">
+                    </div>
+
+                    <div class="w-full space-y-2 pt-1">
+                        <button onclick="printFromQRModal()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-emerald-950/50">
+                            <i class="ph-bold ph-printer text-sm"></i>
+                            <span>Cetak Foto Sekarang</span>
+                        </button>
+                        <button onclick="closeQRModal(true)" class="w-full py-2.5 rounded-xl bg-nikon-yellow hover:bg-nikon-gold text-black font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                            <i class="ph-bold ph-arrow-counter-clockwise text-sm"></i>
+                            <span>Tutup &amp; Reset Sesi Baru</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & KONFIGURASI UTAMA
+        // ==========================================
+        const STORAGE_KEY = 'nikon_photobooth_settings_v1';
+
+        const PAPER_CONFIG = {
+            '4R': { w: 1200, h: 1800, label: '4R (10×15 cm)' },
+            'STRIP': { w: 600, h: 1800, label: 'Strip (5×15 cm)' },
+            '8R': { w: 2400, h: 3000, label: '8R / A4 (20×25 cm)' }
+        };
+
+        const LAYOUT_SLOT_COUNTS = {
+            '1-full': 1,
+            '2-vertical': 2,
+            '3-strip': 3,
+            '4-grid': 4,
+            '4-strip': 4
+        };
+
+        const state = {
+            captureMode: 'tether', // 'tether' | 'webcam'
+            paperSize: '4R',
+            paperOrientation: 'portrait', // 'portrait' | 'landscape'
+            layout: '4-grid',
+            filter: 'none',
+            frameTheme: 'solid',
+            frameColor: '#FFFFFF',
+            textColorMode: 'auto', // 'auto' | 'manual'
+            textColorManual: '#18181B',
+            titleFont: 'Playfair Display',
+            eventTitle: 'WEDDING & GALA NIGHT',
+            eventDate: '05 DESEMBER 2026',
+            studioName: 'NIKON STUDIO',
+            studioLogoImg: null,
+            studioLogoDataUrl: null,
+            studioLogoScale: 1.0,
+            customBgImg: null,
+            customBgDataUrl: null,
+            overlayImg: null,
+            overlayDataUrl: null,
+            slots: [null, null, null, null],
+            activeSlotIndex: 0,
+            isMirrored: true,
+            showGrid: false,
+            timerSeconds: 3,
+            isCountingDown: false,
+            soundEnabled: true,
+            isMonitorFullscreen: false,
+            fullscreenFitMode: 'cover', // 'cover' | 'contain'
+            // Tether Folder State
+            dirHandle: null,
+            watchInterval: null,
+            knownFiles: new Set(),
+            // Webcam / HDMI State
+            mediaStream: null,
+            // Google Drive & Apps Script
+            gasWebhookUrl: '',
+            googleDriveUrl: '',
+            autoUploadOnFull: true,
+            lastUploadedFileUrl: ''
+        };
+
+        const canvas = document.getElementById('photobooth-canvas');
+        const ctx = canvas.getContext('2d');
+        const videoEl = document.getElementById('live-video');
+        const tetherPreviewImg = document.getElementById('tether-preview-img');
+        const monitorPlaceholder = document.getElementById('monitor-placeholder');
+
+        // ==========================================
+        // 2. INISIALISASI & PENYIMPANAN PENGATURAN
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.self !== window.top) {
+                const btnOpenTab = document.getElementById('btn-open-tab');
+                if (btnOpenTab) btnOpenTab.classList.remove('hidden');
+            }
+            loadStudioSettings();
+            renderSlotsBar();
+            updateSlotIndicators();
+            renderPhotoboothCanvas();
+            document.addEventListener('fullscreenchange', syncNativeFullscreenExit);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && state.isMonitorFullscreen && !document.fullscreenElement) {
+                    toggleMonitorFullscreen(false);
+                }
+            });
+        });
+
+        function saveStudioSettings() {
+            try {
+                const payload = {
+                    paperSize: state.paperSize,
+                    paperOrientation: state.paperOrientation,
+                    layout: state.layout,
+                    filter: state.filter,
+                    frameTheme: state.frameTheme,
+                    frameColor: state.frameColor,
+                    textColorMode: state.textColorMode,
+                    textColorManual: state.textColorManual,
+                    titleFont: state.titleFont,
+                    eventTitle: state.eventTitle,
+                    eventDate: state.eventDate,
+                    studioName: state.studioName,
+                    studioLogoDataUrl: state.studioLogoDataUrl,
+                    studioLogoScale: state.studioLogoScale,
+                    customBgDataUrl: state.customBgDataUrl,
+                    overlayDataUrl: state.overlayDataUrl,
+                    isMirrored: state.isMirrored,
+                    timerSeconds: state.timerSeconds,
+                    gasWebhookUrl: state.gasWebhookUrl,
+                    googleDriveUrl: state.googleDriveUrl,
+                    autoUploadOnFull: state.autoUploadOnFull
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (err) {
+                console.warn('Gagal menyimpan setting ke localStorage:', err);
+            }
+        }
+
+        function loadStudioSettings() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+
+                if (saved.paperSize && PAPER_CONFIG[saved.paperSize]) state.paperSize = saved.paperSize;
+                if (saved.paperOrientation) state.paperOrientation = saved.paperOrientation;
+                if (saved.layout && LAYOUT_SLOT_COUNTS[saved.layout]) state.layout = saved.layout;
+                if (saved.filter) state.filter = saved.filter;
+                if (saved.frameTheme) state.frameTheme = saved.frameTheme;
+                if (saved.frameColor) state.frameColor = saved.frameColor;
+                if (saved.textColorMode) state.textColorMode = saved.textColorMode;
+                if (saved.textColorManual) state.textColorManual = saved.textColorManual;
+                if (saved.titleFont) state.titleFont = saved.titleFont;
+                if (typeof saved.eventTitle === 'string') state.eventTitle = saved.eventTitle;
+                if (typeof saved.eventDate === 'string') state.eventDate = saved.eventDate;
+                if (typeof saved.studioName === 'string') state.studioName = saved.studioName;
+                if (typeof saved.studioLogoScale === 'number') state.studioLogoScale = saved.studioLogoScale;
+                if (typeof saved.isMirrored === 'boolean') state.isMirrored = saved.isMirrored;
+                if (typeof saved.timerSeconds === 'number') state.timerSeconds = saved.timerSeconds;
+                if (typeof saved.gasWebhookUrl === 'string') state.gasWebhookUrl = saved.gasWebhookUrl;
+                if (typeof saved.googleDriveUrl === 'string') state.googleDriveUrl = saved.googleDriveUrl;
+                if (typeof saved.autoUploadOnFull === 'boolean') state.autoUploadOnFull = saved.autoUploadOnFull;
+
+                // Sinkronkan UI Input
+                document.getElementById('input-event-title').value = state.eventTitle;
+                document.getElementById('input-event-date').value = state.eventDate;
+                document.getElementById('input-studio-name').value = state.studioName;
+                document.getElementById('select-title-font').value = state.titleFont;
+                document.getElementById('custom-frame-color').value = state.frameColor;
+                document.getElementById('custom-text-color').value = state.textColorManual;
+                document.getElementById('timer-select').value = String(state.timerSeconds);
+                document.getElementById('input-gas-webhook').value = state.gasWebhookUrl;
+                document.getElementById('input-gdrive-url').value = state.googleDriveUrl;
+                document.getElementById('chk-auto-upload-full').checked = state.autoUploadOnFull;
+
+                const count = LAYOUT_SLOT_COUNTS[state.layout] || 4;
+                state.slots = new Array(count).fill(null);
+
+                // Muat ulang aset gambar tersimpan
+                if (saved.studioLogoDataUrl) {
+                    const img = new Image();
+                    img.onload = () => {
+                        state.studioLogoImg = img;
+                        state.studioLogoDataUrl = saved.studioLogoDataUrl;
+                        document.getElementById('studio-logo-file-label').textContent = 'Logo Studio Tersimpan';
+                        document.getElementById('btn-remove-studio-logo').classList.remove('hidden');
+                        document.getElementById('studio-logo-size-control').classList.remove('hidden');
+                        updateLogoScaleUI();
+                        renderPhotoboothCanvas();
+                    };
+                    img.src = saved.studioLogoDataUrl;
+                }
+
+                if (saved.customBgDataUrl) {
+                    const img = new Image();
+                    img.onload = () => {
+                        state.customBgImg = img;
+                        state.customBgDataUrl = saved.customBgDataUrl;
+                        document.getElementById('bg-image-file-label').textContent = 'Background Kustom Aktif';
+                        document.getElementById('btn-remove-bg-image').classList.remove('hidden');
+                        renderPhotoboothCanvas();
+                    };
+                    img.src = saved.customBgDataUrl;
+                }
+
+                if (saved.overlayDataUrl) {
+                    const img = new Image();
+                    img.onload = () => {
+                        state.overlayImg = img;
+                        state.overlayDataUrl = saved.overlayDataUrl;
+                        document.getElementById('overlay-file-label').textContent = 'Overlay PNG Aktif';
+                        document.getElementById('btn-remove-overlay').classList.remove('hidden');
+                        renderPhotoboothCanvas();
+                    };
+                    img.src = saved.overlayDataUrl;
+                }
+
+                syncAllOptionButtonsUI();
+            } catch (err) {
+                console.warn('Gagal memuat setting tersimpan:', err);
+            }
+        }
+
+        function resetSavedSettings() {
+            localStorage.removeItem(STORAGE_KEY);
+            showToast('Pengaturan dikembalikan ke default studio.', 'info');
+            setTimeout(() => location.reload(), 400);
+        }
+
+        function syncAllOptionButtonsUI() {
+            // Paper Size
+            ['4R', 'STRIP', '8R'].forEach(sz => {
+                const btn = document.getElementById('paper-' + sz);
+                if (!btn) return;
+                btn.className = sz === state.paperSize
+                    ? 'py-2 px-2 rounded-xl font-semibold bg-nikon-yellow text-black border border-nikon-yellow transition-all'
+                    : 'py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 transition-all';
+            });
+
+            // Orientation
+            ['portrait', 'landscape'].forEach(or => {
+                const btn = document.getElementById('orient-' + or);
+                if (!btn) return;
+                btn.className = or === state.paperOrientation
+                    ? 'py-2 px-3 rounded-xl font-semibold bg-nikon-yellow text-black border border-nikon-yellow flex items-center justify-center gap-1.5 transition-all'
+                    : 'py-2 px-3 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex items-center justify-center gap-1.5 transition-all';
+            });
+
+            // Layout
+            Object.keys(LAYOUT_SLOT_COUNTS).forEach(ly => {
+                const btn = document.getElementById('layout-' + ly);
+                if (!btn) return;
+                const spanCol = ly === '4-strip' ? 'col-span-2 ' : '';
+                btn.className = ly === state.layout
+                    ? `${spanCol}py-2 px-2.5 rounded-xl font-semibold bg-nikon-yellow/15 text-nikon-yellow border border-nikon-yellow/50 text-left flex items-center gap-2`
+                    : `${spanCol}py-2 px-2.5 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 text-left flex items-center gap-2`;
+            });
+
+            // Theme
+            const themeNames = {
+                'solid': 'Polos Klasik',
+                'luxury-gold': 'Luxury Gold',
+                'floral-wedding': 'Floral',
+                'film-strip': 'Rol Film',
+                'neon-party': 'Neon Party',
+                'confetti': 'Confetti'
+            };
+            Object.keys(themeNames).forEach(th => {
+                const btn = document.getElementById('theme-' + th);
+                if (!btn) return;
+                btn.className = th === state.frameTheme
+                    ? 'py-2 px-2 rounded-xl font-semibold bg-nikon-yellow text-black border border-nikon-yellow flex flex-col items-center gap-1 transition-all'
+                    : 'py-2 px-2 rounded-xl font-medium bg-nikon-card text-zinc-300 border border-nikon-border hover:border-zinc-600 flex flex-col items-center gap-1 transition-all';
+            });
+            const badge = document.getElementById('active-theme-badge');
+            if (badge) badge.textContent = state.customBgImg ? 'Background Kustom' : (themeNames[state.frameTheme] || 'Polos Klasik');
+
+            // Filter
+            ['none', 'vivid', 'warm', 'bw', 'glam'].forEach(fl => {
+                const btn = document.getElementById('filter-' + fl);
+                if (!btn) return;
+                const spanCol = fl === 'glam' ? 'col-span-2 ' : '';
+                btn.className = fl === state.filter
+                    ? `${spanCol}py-1.5 px-2 rounded-lg font-semibold bg-nikon-yellow text-black`
+                    : `${spanCol}py-1.5 px-2 rounded-lg font-medium bg-nikon-card text-zinc-300 border border-nikon-border`;
+            });
+
+            // Text Color Mode
+            const btnTextAuto = document.getElementById('btn-text-auto');
+            const textBadge = document.getElementById('text-color-mode-badge');
+            if (btnTextAuto && textBadge) {
+                if (state.textColorMode === 'auto') {
+                    btnTextAuto.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-nikon-yellow text-black border border-nikon-yellow transition-all';
+                    textBadge.textContent = 'Otomatis (Kontras)';
+                } else {
+                    btnTextAuto.className = 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-nikon-card text-zinc-300 border border-nikon-border transition-all';
+                    textBadge.textContent = 'Manual (' + state.textColorManual.toUpperCase() + ')';
+                }
+            }
+
+            updateDimensionLabel();
+        }
+
+        function updateDimensionLabel() {
+            const cfg = PAPER_CONFIG[state.paperSize];
+            const orientLabel = state.paperOrientation === 'portrait' ? 'Portrait' : 'Landscape';
+            const el = document.getElementById('print-dimension-label');
+            if (el) el.textContent = `${cfg.label} • ${orientLabel}`;
+        }
+
+        // ==========================================
+        // 3. AUDIO SHUTTER & COUNTDOWN BEEP
+        // ==========================================
+        let audioCtx = null;
+        function playTone(freq, duration, type = 'sine', vol = 0.15) {
+            if (!state.soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playShutterSound() {
+            playTone(950, 0.05, 'triangle', 0.25);
+            setTimeout(() => playTone(420, 0.09, 'sawtooth', 0.2), 45);
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const icon = document.getElementById('icon-sound');
+            icon.className = state.soundEnabled
+                ? 'ph-fill ph-speaker-high text-base text-nikon-yellow'
+                : 'ph-fill ph-speaker-slash text-base text-zinc-500';
+            showToast(state.soundEnabled ? 'Suara shutter aktif' : 'Suara shutter dimatikan', 'info');
+        }
+
+        // ==========================================
+        // 4. KONEKSI KAMERA: TETHER FOLDER & WEBCAM/HDMI
+        // ==========================================
+        function switchCaptureMode(mode) {
+            state.captureMode = mode;
+            const tabTether = document.getElementById('tab-tether');
+            const tabWebcam = document.getElementById('tab-webcam');
+            const panelTether = document.getElementById('panel-tether');
+            const panelWebcam = document.getElementById('panel-webcam');
+
+            if (mode === 'tether') {
+                tabTether.className = 'px-3 py-1.5 rounded-lg font-semibold bg-nikon-yellow text-black transition-all';
+                tabWebcam.className = 'px-3 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white transition-all';
+                panelTether.classList.remove('hidden');
+                panelWebcam.classList.add('hidden');
+                videoEl.classList.add('hidden');
+                if (tetherPreviewImg.src) {
+                    tetherPreviewImg.classList.remove('hidden');
+                    monitorPlaceholder.classList.add('hidden');
+                } else {
+                    monitorPlaceholder.classList.remove('hidden');
+                }
+            } else {
+                tabWebcam.className = 'px-3 py-1.5 rounded-lg font-semibold bg-nikon-yellow text-black transition-all';
+                tabTether.className = 'px-3 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white transition-all';
+                panelWebcam.classList.remove('hidden');
+                panelTether.classList.add('hidden');
+                tetherPreviewImg.classList.add('hidden');
+                if (state.mediaStream) {
+                    videoEl.classList.remove('hidden');
+                    monitorPlaceholder.classList.add('hidden');
+                } else {
+                    requestAndRefreshCameras();
+                }
+            }
+        }
+
+        function openInNewTab() {
+            window.open(window.location.href, '_blank');
+        }
+
+        async function selectTetherFolder() {
+            if (!('showDirectoryPicker' in window) || window.self !== window.top) {
+                activateFallbackFolderMode();
+                return;
+            }
+            try {
+                const handle = await window.showDirectoryPicker({ mode: 'read' });
+                state.dirHandle = handle;
+                state.knownFiles.clear();
+
+                // Catat file awal yang sudah ada di folder agar tidak langsung masuk semua
+                for await (const entry of handle.values()) {
+                    if (entry.kind === 'file' && /\.(jpe?g|png|webp)$/i.test(entry.name)) {
+                        state.knownFiles.add(entry.name);
+                    }
+                }
+
+                document.getElementById('tether-folder-info').classList.remove('hidden');
+                document.getElementById('folder-name-display').textContent = handle.name;
+                document.getElementById('watched-count').textContent = `${state.knownFiles.size} file`;
+                document.getElementById('btn-refresh-folder').classList.remove('hidden');
+                updateCameraStatus('connected', `Tether Aktif: ${handle.name}`);
+                showToast(`Memantau folder Nikon: ${handle.name}`, 'success');
+
+                if (state.watchInterval) clearInterval(state.watchInterval);
+                state.watchInterval = setInterval(pollTetherFolder, 1200);
+            } catch (err) {
+                if (err.name === 'SecurityError') {
+                    activateFallbackFolderMode();
+                } else if (err.name !== 'AbortError') {
+                    showToast('Gagal membuka folder tether: ' + err.message, 'error');
+                }
+            }
+        }
+
+        function activateFallbackFolderMode() {
+            showToast('Mode browser/preview terbatas: silakan pilih folder atau file foto Nikon.', 'info');
+            document.getElementById('fallback-folder-input').click();
+        }
+
+        function handleFallbackFolderSelect(event) {
+            const files = Array.from(event.target.files || [])
+                .filter(f => /\.(jpe?g|png|webp)$/i.test(f.name))
+                .sort((a, b) => a.lastModified - b.lastModified);
+
+            if (!files.length) return;
+            const latestFiles = files.slice(-state.slots.length);
+            latestFiles.forEach(file => loadImageFileToActiveSlot(file));
+            document.getElementById('tether-folder-info').classList.remove('hidden');
+            document.getElementById('folder-name-display').textContent = 'Folder Manual';
+            document.getElementById('watched-count').textContent = `${files.length} file`;
+            updateCameraStatus('connected', 'Folder Manual Dimuat');
+        }
+
+        async function pollTetherFolder() {
+            if (!state.dirHandle) return;
+            try {
+                const newEntries = [];
+                for await (const entry of state.dirHandle.values()) {
+                    if (entry.kind === 'file' && /\.(jpe?g|png|webp)$/i.test(entry.name)) {
+                        if (!state.knownFiles.has(entry.name)) {
+                            const file = await entry.getFile();
+                            if (file.size > 10000) {
+                                state.knownFiles.add(entry.name);
+                                newEntries.push(file);
+                            }
+                        }
+                    }
+                }
+                if (newEntries.length > 0) {
+                    newEntries.sort((a, b) => a.lastModified - b.lastModified);
+                    document.getElementById('watched-count').textContent = `${state.knownFiles.size} file`;
+                    for (const file of newEntries) {
+                        await loadImageFileToActiveSlot(file);
+                    }
+                }
+            } catch (err) {
+                console.warn('Polling folder terhenti sementara:', err);
+            }
+        }
+
+        function manualRefreshFolder() {
+            if (state.dirHandle) {
+                pollTetherFolder();
+                showToast('Memeriksa foto baru dari kamera Nikon...', 'info');
+            } else {
+                activateFallbackFolderMode();
+            }
+        }
+
+        function loadImageFileToActiveSlot(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        triggerFlashEffect();
+                        playShutterSound();
+                        tetherPreviewImg.src = e.target.result;
+                        if (state.captureMode === 'tether') {
+                            tetherPreviewImg.classList.remove('hidden');
+                            monitorPlaceholder.classList.add('hidden');
+                        }
+                        assignImageToSlot(img);
+                        resolve();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // HDMI Capture Card / Webcam / iPad & Android Camera
+        async function requestAndRefreshCameras() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showToast('Browser tidak mendukung akses kamera langsung (gunakan HTTPS).', 'error');
+                    return;
+                }
+                if (!state.mediaStream) {
+                    const tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    state.mediaStream = tempStream;
+                    attachStreamToVideo(tempStream, 'Kamera Aktif');
+                }
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                const select = document.getElementById('camera-select');
+                select.innerHTML = '<option value="">-- Pilih Perangkat HDMI Capture / Webcam --</option>';
+                videoDevices.forEach((dev, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = dev.deviceId;
+                    opt.textContent = dev.label || `Kamera #${idx + 1}`;
+                    select.appendChild(opt);
+                });
+                if (videoDevices.length > 0 && state.mediaStream) {
+                    const activeTrack = state.mediaStream.getVideoTracks()[0];
+                    const activeId = activeTrack?.getSettings()?.deviceId;
+                    if (activeId) select.value = activeId;
+                }
+            } catch (err) {
+                showToast('Izin kamera ditolak atau tidak tersedia: ' + err.message, 'error');
+            }
+        }
+
+        async function startFacingCamera(facingMode) {
+            try {
+                stopCurrentStream();
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+                    audio: false
+                });
+                state.mediaStream = stream;
+                state.isMirrored = facingMode === 'user';
+                attachStreamToVideo(stream, facingMode === 'user' ? 'Kamera Depan Aktif' : 'Kamera Belakang Aktif');
+                requestAndRefreshCameras();
+            } catch (err) {
+                showToast('Gagal membuka kamera: ' + err.message, 'error');
+            }
+        }
+
+        async function startSelectedCamera() {
+            const deviceId = document.getElementById('camera-select').value;
+            if (!deviceId) return;
+            try {
+                stopCurrentStream();
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+                    audio: false
+                });
+                state.mediaStream = stream;
+                attachStreamToVideo(stream, 'Live View HDMI / Webcam Aktif');
+            } catch (err) {
+                showToast('Gagal menghubungkan perangkat kamera: ' + err.message, 'error');
+            }
+        }
+
+        function attachStreamToVideo(stream, label) {
+            videoEl.srcObject = stream;
+            videoEl.classList.remove('hidden');
+            tetherPreviewImg.classList.add('hidden');
+            monitorPlaceholder.classList.add('hidden');
+            updateVideoTransform();
+            updateCameraStatus('connected', label);
+        }
+
+        function stopCurrentStream() {
+            if (state.mediaStream) {
+                state.mediaStream.getTracks().forEach(t => t.stop());
+                state.mediaStream = null;
+            }
+        }
+
+        function toggleMirror() {
+            state.isMirrored = !state.isMirrored;
+            updateVideoTransform();
+            saveStudioSettings();
+        }
+
+        function updateVideoTransform() {
+            videoEl.style.transform = state.isMirrored ? 'scaleX(-1)' : 'scaleX(1)';
+            const btn = document.getElementById('btn-mirror');
+            if (btn) {
+                btn.className = state.isMirrored
+                    ? 'px-3 py-1.5 rounded-lg bg-nikon-yellow/20 border border-nikon-yellow/50 text-nikon-yellow flex items-center gap-1.5'
+                    : 'px-3 py-1.5 rounded-lg bg-nikon-card border border-nikon-border text-zinc-300 hover:text-white flex items-center gap-1.5';
+            }
+        }
+
+        function toggleGridOverlay() {
+            state.showGrid = !state.showGrid;
+            document.getElementById('rule-of-thirds').classList.toggle('hidden', !state.showGrid);
+        }
+
+        function updateTimerSetting(val) {
+            state.timerSeconds = parseInt(val, 10) || 0;
+            saveStudioSettings();
+        }
+
+        function updateCameraStatus(status, text) {
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-text');
+            if (dot) {
+                dot.className = status === 'connected'
+                    ? 'status-ring relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400'
+                    : 'status-ring relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400';
+            }
+            if (label) label.textContent = text;
+        }
+
+        // ==========================================
+        // 5. MONITOR LIVE FULL SCREEN
+        // ==========================================
+        function toggleMonitorFullscreen(forceState) {
+            const nextState = typeof forceState === 'boolean' ? forceState : !state.isMonitorFullscreen;
+            state.isMonitorFullscreen = nextState;
+            const viewport = document.getElementById('monitor-viewport');
+            const hud = document.getElementById('fullscreen-hud');
+
+            if (nextState) {
+                viewport.className = 'fixed inset-0 w-[100vw] h-[100dvh] z-50 bg-black flex items-center justify-center overflow-hidden';
+                hud.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                applyFullscreenFitClass();
+                if (viewport.requestFullscreen && !document.fullscreenElement) {
+                    viewport.requestFullscreen().catch(() => {});
+                }
+            } else {
+                viewport.className = 'relative w-full aspect-[4/3] bg-black rounded-xl overflow-hidden border border-nikon-border flex items-center justify-center group';
+                hud.classList.add('hidden');
+                document.body.style.overflow = '';
+                videoEl.className = `w-full h-full object-cover ${state.captureMode === 'webcam' && state.mediaStream ? '' : 'hidden'}`;
+                tetherPreviewImg.className = `w-full h-full object-contain ${state.captureMode === 'tether' && tetherPreviewImg.src ? '' : 'hidden'}`;
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+        }
+
+        function syncNativeFullscreenExit() {
+            if (!document.fullscreenElement && state.isMonitorFullscreen) {
+                toggleMonitorFullscreen(false);
+            }
+        }
+
+        function toggleFullscreenFitMode() {
+            state.fullscreenFitMode = state.fullscreenFitMode === 'cover' ? 'contain' : 'cover';
+            applyFullscreenFitClass();
+        }
+
+        function applyFullscreenFitClass() {
+            const fitClass = state.fullscreenFitMode === 'cover' ? 'object-cover' : 'object-contain';
+            const label = document.getElementById('fs-fit-label');
+            if (label) label.textContent = state.fullscreenFitMode === 'cover' ? 'Penuhi Layar' : 'Utuh (Fit)';
+            if (state.captureMode === 'webcam' && state.mediaStream) {
+                videoEl.className = `w-full h-full ${fitClass}`;
+            }
+            if (state.captureMode === 'tether' && tetherPreviewImg.src) {
+                tetherPreviewImg.className = `w-full h-full ${fitClass}`;
+            }
+        }
+
+        // ==========================================
+        // 6. PEMOTRETAN OTOMATIS & MANAJEMEN SLOT
+        // ==========================================
+        async function triggerCaptureAction() {
+            if (state.isCountingDown) return;
+
+            if (state.captureMode === 'tether' && !state.mediaStream) {
+                showToast('Tekan tombol shutter pada kamera Nikon Anda untuk mengirim foto ke folder tether!', 'info');
+                return;
+            }
+
+            if (!state.mediaStream) {
+                await requestAndRefreshCameras();
+                if (!state.mediaStream) return;
+            }
+
+            // Mulai sesi otomatis dari slot aktif hingga slot terakhir
+            state.isCountingDown = true;
+            const totalSlots = state.slots.length;
+
+            while (state.activeSlotIndex < totalSlots) {
+                const isLast = state.activeSlotIndex === totalSlots - 1;
+                await runCountdown(state.timerSeconds, `Pose #${state.activeSlotIndex + 1} dari ${totalSlots}`);
+                captureVideoFrameToSlot();
+                if (isLast) break;
+                await new Promise(r => setTimeout(r, 900));
+            }
+
+            state.isCountingDown = false;
+        }
+
+        function runCountdown(seconds, subtitle) {
+            return new Promise((resolve) => {
+                if (seconds <= 0) {
+                    resolve();
+                    return;
+                }
+                const overlay = document.getElementById('countdown-overlay');
+                const numEl = document.getElementById('countdown-number');
+                const subEl = document.getElementById('countdown-sub');
+                overlay.classList.remove('hidden');
+                subEl.textContent = subtitle;
+
+                let remaining = seconds;
+                numEl.textContent = remaining;
+                playTone(660, 0.12);
+
+                const timer = setInterval(() => {
+                    remaining -= 1;
+                    if (remaining > 0) {
+                        numEl.textContent = remaining;
+                        playTone(660, 0.12);
+                    } else {
+                        clearInterval(timer);
+                        overlay.classList.add('hidden');
+                        resolve();
+                    }
+                }, 1000);
+            });
+        }
+
+        function captureVideoFrameToSlot() {
+            if (!videoEl.videoWidth) return;
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = videoEl.videoWidth;
+            offCanvas.height = videoEl.videoHeight;
+            const offCtx = offCanvas.getContext('2d');
+
+            if (state.isMirrored) {
+                offCtx.translate(offCanvas.width, 0);
+                offCtx.scale(-1, 1);
+            }
+            offCtx.drawImage(videoEl, 0, 0, offCanvas.width, offCanvas.height);
+
+            const img = new Image();
+            img.onload = () => {
+                triggerFlashEffect();
+                playShutterSound();
+                assignImageToSlot(img);
+            };
+            img.src = offCanvas.toDataURL('image/jpeg', 0.95);
+        }
+
+        function handleManualFileUpload(event) {
+            const files = Array.from(event.target.files || []);
+            files.forEach(file => loadImageFileToActiveSlot(file));
+            event.target.value = '';
+        }
+
+        function assignImageToSlot(img) {
+            const idx = state.activeSlotIndex;
+            state.slots[idx] = img;
+
+            // Cari slot kosong berikutnya
+            const nextEmpty = state.slots.findIndex((s, i) => i > idx && s === null);
+            const anyEmpty = state.slots.findIndex(s => s === null);
+            if (nextEmpty !== -1) {
+                state.activeSlotIndex = nextEmpty;
+            } else if (anyEmpty !== -1) {
+                state.activeSlotIndex = anyEmpty;
+            }
+
+            renderSlotsBar();
+            updateSlotIndicators();
+            renderPhotoboothCanvas();
+
+            // Cek jika semua slot sudah penuh
+            const allFilled = state.slots.every(s => s !== null);
+            if (allFilled) {
+                if (state.isMonitorFullscreen) {
+                    toggleMonitorFullscreen(false);
+                }
+                if (state.autoUploadOnFull) {
+                    setTimeout(() => {
+                        openQRModal(true);
+                    }, 450);
+                } else {
+                    showToast('Semua pose selesai! Siap dicetak atau dibagikan.', 'success');
+                }
+            }
+        }
+
+        function selectSlotForRetake(index) {
+            state.activeSlotIndex = index;
+            renderSlotsBar();
+            updateSlotIndicators();
+            showToast(`Slot Pose #${index + 1} dipilih untuk retake.`, 'info');
+        }
+
+        function resetAllSlots() {
+            const count = LAYOUT_SLOT_COUNTS[state.layout] || 4;
+            state.slots = new Array(count).fill(null);
+            state.activeSlotIndex = 0;
+            state.lastUploadedFileUrl = '';
+            renderSlotsBar();
+            updateSlotIndicators();
+            renderPhotoboothCanvas();
+        }
+
+        function renderSlotsBar() {
+            const bar = document.getElementById('slots-thumbnail-bar');
+            if (!bar) return;
+            bar.innerHTML = '';
+            state.slots.forEach((img, idx) => {
+                const isActive = idx === state.activeSlotIndex;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectSlotForRetake(idx);
+                btn.className = `relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all flex items-center justify-center bg-nikon-dark ${
+                    isActive ? 'border-nikon-yellow ring-2 ring-nikon-yellow/30' : 'border-nikon-border hover:border-zinc-500'
+                }`;
+
+                if (img) {
+                    const thumb = document.createElement('img');
+                    thumb.src = img.src;
+                    thumb.className = 'w-full h-full object-cover';
+                    btn.appendChild(thumb);
+                } else {
+                    btn.innerHTML = `<span class="text-xs font-bold text-zinc-500">#${idx + 1}</span>`;
+                }
+
+                const badge = document.createElement('span');
+                badge.className = `absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                    isActive ? 'bg-nikon-yellow text-black' : 'bg-black/70 text-white'
+                }`;
+                badge.textContent = `#${idx + 1}`;
+                btn.appendChild(badge);
+                bar.appendChild(btn);
+            });
+        }
+
+        function updateSlotIndicators() {
+            const text = `Slot Target: Pose #${state.activeSlotIndex + 1}`;
+            const el1 = document.getElementById('active-slot-indicator');
+            const el2 = document.getElementById('fs-slot-label');
+            if (el1) el1.textContent = text;
+            if (el2) el2.textContent = text;
+        }
+
+        // ==========================================
+        // 7. PENGATURAN TEMPLATE, TEMA, WARNA & LOGO
+        // ==========================================
+        function setPaperSize(size) {
+            state.paperSize = size;
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setPaperOrientation(orientation) {
+            state.paperOrientation = orientation;
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setLayout(layoutKey) {
+            state.layout = layoutKey;
+            const targetCount = LAYOUT_SLOT_COUNTS[layoutKey] || 4;
+            const newSlots = new Array(targetCount).fill(null);
+            for (let i = 0; i < Math.min(state.slots.length, targetCount); i++) {
+                newSlots[i] = state.slots[i];
+            }
+            state.slots = newSlots;
+            if (state.activeSlotIndex >= targetCount) state.activeSlotIndex = 0;
+
+            syncAllOptionButtonsUI();
+            renderSlotsBar();
+            updateSlotIndicators();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setFilter(filterKey) {
+            state.filter = filterKey;
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setFrameTheme(themeKey) {
+            state.frameTheme = themeKey;
+            if (state.customBgImg) {
+                state.customBgImg = null;
+                state.customBgDataUrl = null;
+                document.getElementById('bg-image-file-label').textContent = 'Upload Background Manual (JPG/PNG)';
+                document.getElementById('btn-remove-bg-image').classList.add('hidden');
+            }
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setFrameColor(hex) {
+            state.frameColor = hex;
+            document.getElementById('custom-frame-color').value = hex;
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setTextColorMode(mode) {
+            state.textColorMode = mode;
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setTextColorManual(hex) {
+            state.textColorMode = 'manual';
+            state.textColorManual = hex;
+            document.getElementById('custom-text-color').value = hex;
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function setTitleFont(fontName) {
+            state.titleFont = fontName;
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function updateTemplateText() {
+            state.eventTitle = document.getElementById('input-event-title').value;
+            state.eventDate = document.getElementById('input-event-date').value;
+            state.studioName = document.getElementById('input-studio-name').value;
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function handleCustomBgUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.customBgImg = img;
+                    state.customBgDataUrl = e.target.result;
+                    document.getElementById('bg-image-file-label').textContent = file.name;
+                    document.getElementById('btn-remove-bg-image').classList.remove('hidden');
+                    syncAllOptionButtonsUI();
+                    renderPhotoboothCanvas();
+                    saveStudioSettings();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removeCustomBg() {
+            state.customBgImg = null;
+            state.customBgDataUrl = null;
+            document.getElementById('bg-image-file-label').textContent = 'Upload Background Manual (JPG/PNG)';
+            document.getElementById('btn-remove-bg-image').classList.add('hidden');
+            syncAllOptionButtonsUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function handleStudioLogoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.studioLogoImg = img;
+                    state.studioLogoDataUrl = e.target.result;
+                    document.getElementById('studio-logo-file-label').textContent = file.name;
+                    document.getElementById('btn-remove-studio-logo').classList.remove('hidden');
+                    document.getElementById('studio-logo-size-control').classList.remove('hidden');
+                    updateLogoScaleUI();
+                    renderPhotoboothCanvas();
+                    saveStudioSettings();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removeStudioLogo() {
+            state.studioLogoImg = null;
+            state.studioLogoDataUrl = null;
+            document.getElementById('studio-logo-file-label').textContent = 'Upload Logo Watermark Studio (PNG/JPG)';
+            document.getElementById('btn-remove-studio-logo').classList.add('hidden');
+            document.getElementById('studio-logo-size-control').classList.add('hidden');
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function adjustStudioLogoScale(delta) {
+            const next = Math.min(2.5, Math.max(0.5, +(state.studioLogoScale + delta).toFixed(2)));
+            setStudioLogoScale(next);
+        }
+
+        function setStudioLogoScale(val) {
+            state.studioLogoScale = parseFloat(val) || 1.0;
+            updateLogoScaleUI();
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        function updateLogoScaleUI() {
+            const slider = document.getElementById('slider-studio-logo-scale');
+            const label = document.getElementById('studio-logo-scale-label');
+            if (slider) slider.value = state.studioLogoScale;
+            if (label) label.textContent = `${Math.round(state.studioLogoScale * 100)}%`;
+        }
+
+        function handleOverlayUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.overlayImg = img;
+                    state.overlayDataUrl = e.target.result;
+                    document.getElementById('overlay-file-label').textContent = file.name;
+                    document.getElementById('btn-remove-overlay').classList.remove('hidden');
+                    renderPhotoboothCanvas();
+                    saveStudioSettings();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removeOverlay() {
+            state.overlayImg = null;
+            state.overlayDataUrl = null;
+            document.getElementById('overlay-file-label').textContent = 'Upload Bingkai Depan PNG';
+            document.getElementById('btn-remove-overlay').classList.add('hidden');
+            renderPhotoboothCanvas();
+            saveStudioSettings();
+        }
+
+        // ==========================================
+        // 8. RENDERER KANVAS RESOLUSI TINGGI
+        // ==========================================
+        function getCanvasFilterString(filterKey) {
+            switch (filterKey) {
+                case 'vivid': return 'contrast(1.12) saturate(1.28) brightness(1.03)';
+                case 'warm': return 'sepia(0.22) saturate(1.18) brightness(1.04) contrast(1.05)';
+                case 'bw': return 'grayscale(1) contrast(1.22) brightness(1.03)';
+                case 'glam': return 'brightness(1.08) contrast(0.96) saturate(1.08)';
+                default: return 'none';
+            }
+        }
+
+        function drawImageCover(targetCtx, img, x, y, w, h) {
+            const imgRatio = img.width / img.height;
+            const boxRatio = w / h;
+            let sx = 0, sy = 0, sw = img.width, sh = img.height;
+
+            if (imgRatio > boxRatio) {
+                sw = img.height * boxRatio;
+                sx = (img.width - sw) / 2;
+            } else {
+                sh = img.width / boxRatio;
+                sy = (img.height - sh) / 2;
+            }
+            targetCtx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        }
+
+        function getAutoContrastTextColor(W, H, footerY) {
+            if (state.textColorMode === 'manual') return state.textColorManual;
+            try {
+                const sampleH = Math.max(20, Math.floor((H - footerY) * 0.6));
+                const sampleW = Math.max(40, Math.floor(W * 0.5));
+                const sampleX = Math.floor((W - sampleW) / 2);
+                const sampleY = Math.min(H - sampleH, Math.floor(footerY + (H - footerY) * 0.2));
+                const data = ctx.getImageData(sampleX, sampleY, sampleW, sampleH).data;
+                let totalLum = 0;
+                const count = data.length / 4;
+                for (let i = 0; i < data.length; i += 4) {
+                    totalLum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                }
+                const avgLum = totalLum / count;
+                return avgLum < 135 ? '#FFFFFF' : '#18181B';
+            } catch (e) {
+                return '#18181B';
+            }
+        }
+
+        function drawBackgroundTheme(W, H) {
+            // Dasar warna bingkai
+            ctx.fillStyle = state.frameColor || '#FFFFFF';
+            ctx.fillRect(0, 0, W, H);
+
+            if (state.customBgImg) {
+                drawImageCover(ctx, state.customBgImg, 0, 0, W, H);
+                return;
+            }
+
+            const pad = Math.round(Math.min(W, H) * 0.03);
+            ctx.save();
+
+            if (state.frameTheme === 'luxury-gold') {
+                ctx.strokeStyle = '#C9A227';
+                ctx.lineWidth = Math.max(4, Math.round(W * 0.006));
+                ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+                ctx.lineWidth = Math.max(2, Math.round(W * 0.002));
+                ctx.strokeRect(pad * 1.6, pad * 1.6, W - pad * 3.2, H - pad * 3.2);
+            } else if (state.frameTheme === 'floral-wedding') {
+                ctx.fillStyle = 'rgba(244, 114, 182, 0.14)';
+                const r = Math.round(Math.min(W, H) * 0.14);
+                [
+                    [0, 0], [W, 0], [0, H], [W, H]
+                ].forEach(([cx, cy]) => {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.strokeStyle = 'rgba(219, 39, 119, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+            } else if (state.frameTheme === 'film-strip') {
+                const barW = Math.round(W * 0.045);
+                ctx.fillStyle = '#18181B';
+                ctx.fillRect(0, 0, barW, H);
+                ctx.fillRect(W - barW, 0, barW, H);
+                ctx.fillStyle = '#FFFFFF';
+                const holeH = Math.round(barW * 0.65);
+                const holeW = Math.round(barW * 0.45);
+                for (let y = holeH; y < H - holeH; y += holeH * 2) {
+                    ctx.fillRect((barW - holeW) / 2, y, holeW, holeH);
+                    ctx.fillRect(W - barW + (barW - holeW) / 2, y, holeW, holeH);
+                }
+            } else if (state.frameTheme === 'neon-party') {
+                ctx.strokeStyle = '#0EA5E9';
+                ctx.lineWidth = Math.max(5, Math.round(W * 0.007));
+                ctx.shadowColor = '#38BDF8';
+                ctx.shadowBlur = 18;
+                ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+            } else if (state.frameTheme === 'confetti') {
+                const colors = ['#F43F5E', '#F59E0B', '#10B981', '#3B82F6', '#A855F7'];
+                for (let i = 0; i < 65; i++) {
+                    const rx = ((i * 197) % 100) / 100 * W;
+                    const ry = ((i * 313) % 100) / 100 * H;
+                    ctx.fillStyle = colors[i % colors.length];
+                    ctx.save();
+                    ctx.translate(rx, ry);
+                    ctx.rotate((i * 37) * Math.PI / 180);
+                    ctx.fillRect(-6, -3, 12, 6);
+                    ctx.restore();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function computeSlotRects(W, H, contentTop, contentBottom) {
+            const margin = Math.round(W * 0.055);
+            const gap = Math.round(Math.min(W, H) * 0.022);
+            const areaX = margin;
+            const areaY = contentTop;
+            const areaW = W - margin * 2;
+            const areaH = contentBottom - contentTop;
+            const isLandscape = state.paperOrientation === 'landscape';
+            const rects = [];
+
+            if (state.layout === '1-full') {
+                rects.push({ x: areaX, y: areaY, w: areaW, h: areaH });
+            } else if (state.layout === '2-vertical') {
+                if (isLandscape) {
+                    const w = (areaW - gap) / 2;
+                    rects.push({ x: areaX, y: areaY, w, h: areaH });
+                    rects.push({ x: areaX + w + gap, y: areaY, w, h: areaH });
+                } else {
+                    const h = (areaH - gap) / 2;
+                    rects.push({ x: areaX, y: areaY, w: areaW, h });
+                    rects.push({ x: areaX, y: areaY + h + gap, w: areaW, h });
+                }
+            } else if (state.layout === '3-strip') {
+                if (isLandscape) {
+                    const w = (areaW - gap * 2) / 3;
+                    for (let i = 0; i < 3; i++) {
+                        rects.push({ x: areaX + i * (w + gap), y: areaY, w, h: areaH });
+                    }
+                } else {
+                    const h = (areaH - gap * 2) / 3;
+                    for (let i = 0; i < 3; i++) {
+                        rects.push({ x: areaX, y: areaY + i * (h + gap), w: areaW, h });
+                    }
+                }
+            } else if (state.layout === '4-grid') {
+                const w = (areaW - gap) / 2;
+                const h = (areaH - gap) / 2;
+                rects.push({ x: areaX, y: areaY, w, h });
+                rects.push({ x: areaX + w + gap, y: areaY, w, h });
+                rects.push({ x: areaX, y: areaY + h + gap, w, h });
+                rects.push({ x: areaX + w + gap, y: areaY + h + gap, w, h });
+            } else if (state.layout === '4-strip') {
+                if (isLandscape) {
+                    const w = (areaW - gap * 3) / 4;
+                    for (let i = 0; i < 4; i++) {
+                        rects.push({ x: areaX + i * (w + gap), y: areaY, w, h: areaH });
+                    }
+                } else {
+                    const h = (areaH - gap * 3) / 4;
+                    for (let i = 0; i < 4; i++) {
+                        rects.push({ x: areaX, y: areaY + i * (h + gap), w: areaW, h });
+                    }
+                }
+            }
+
+            return rects;
+        }
+
+        function renderPhotoboothCanvas() {
+            const base = PAPER_CONFIG[state.paperSize] || PAPER_CONFIG['4R'];
+            const isLandscape = state.paperOrientation === 'landscape';
+            const W = isLandscape ? base.h : base.w;
+            const H = isLandscape ? base.w : base.h;
+
+            canvas.width = W;
+            canvas.height = H;
+
+            // 1. Background & Motif Bingkai
+            drawBackgroundTheme(W, H);
+
+            // 2. Area Foto & Area Footer Bawah
+            const topMargin = Math.round(H * 0.045);
+            const footerHeight = Math.round(H * (state.studioLogoImg ? 0.17 : 0.13));
+            const contentBottom = H - footerHeight;
+            const rects = computeSlotRects(W, H, topMargin, contentBottom);
+
+            // 3. Gambar Setiap Slot Foto
+            rects.forEach((r, idx) => {
+                const img = state.slots[idx];
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(r.x, r.y, r.w, r.h);
+                ctx.clip();
+
+                if (img) {
+                    ctx.filter = getCanvasFilterString(state.filter);
+                    drawImageCover(ctx, img, r.x, r.y, r.w, r.h);
+                    ctx.filter = 'none';
+                } else {
+                    ctx.fillStyle = 'rgba(24, 24, 27, 0.08)';
+                    ctx.fillRect(r.x, r.y, r.w, r.h);
+                    ctx.strokeStyle = 'rgba(113, 113, 122, 0.35)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([12, 8]);
+                    ctx.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+                    ctx.setLineDash([]);
+
+                    ctx.fillStyle = 'rgba(113, 113, 122, 0.75)';
+                    ctx.font = `700 ${Math.round(Math.min(r.w, r.h) * 0.13)}px "Plus Jakarta Sans", sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`POSE #${idx + 1}`, r.x + r.w / 2, r.y + r.h / 2);
+                }
+                ctx.restore();
+            });
+
+            // 4. Overlay PNG Transparan (jika ada)
+            if (state.overlayImg) {
+                ctx.drawImage(state.overlayImg, 0, 0, W, H);
+            }
+
+            // 5. Teks Acara & Logo Watermark Studio di Bagian Bawah (Terpusat Presisi)
+            const textColor = getAutoContrastTextColor(W, H, contentBottom);
+            const centerX = W / 2;
+            const scaleRef = Math.min(W, H);
+
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = textColor;
+
+            if (textColor === '#FFFFFF') {
+                ctx.shadowColor = 'rgba(0,0,0,0.45)';
+                ctx.shadowBlur = 8;
+            }
+
+            const titleFontSize = state.titleFont === 'Great Vibes'
+                ? Math.round(scaleRef * 0.052)
+                : Math.round(scaleRef * 0.036);
+            const dateFontSize = Math.round(scaleRef * 0.018);
+
+            if (state.studioLogoImg) {
+                // 3 Baris Vertikal Terpusat: Judul -> Tanggal -> Logo Watermark Studio
+                const titleY = contentBottom + footerHeight * 0.24;
+                const dateY = contentBottom + footerHeight * 0.48;
+                const logoCenterY = contentBottom + footerHeight * 0.77;
+
+                ctx.font = `700 ${titleFontSize}px "${state.titleFont}", serif`;
+                ctx.fillText(state.eventTitle || '', centerX, titleY);
+
+                ctx.font = `600 ${dateFontSize}px "Inter", sans-serif`;
+                ctx.globalAlpha = 0.85;
+                ctx.fillText(state.eventDate || '', centerX, dateY);
+                ctx.globalAlpha = 1;
+
+                const baseLogoH = footerHeight * 0.28 * state.studioLogoScale;
+                const aspect = state.studioLogoImg.width / state.studioLogoImg.height;
+                const logoH = Math.min(footerHeight * 0.44, baseLogoH);
+                const logoW = logoH * aspect;
+                const logoX = Math.round(centerX - logoW / 2);
+                const logoY = Math.round(logoCenterY - logoH / 2);
+                ctx.drawImage(state.studioLogoImg, logoX, logoY, logoW, logoH);
+            } else {
+                // Tanpa Logo Gambar: Judul di atas, Subjudul • Watermark Teks di bawah
+                const titleY = contentBottom + footerHeight * 0.36;
+                const subY = contentBottom + footerHeight * 0.68;
+
+                ctx.font = `700 ${titleFontSize}px "${state.titleFont}", serif`;
+                ctx.fillText(state.eventTitle || '', centerX, titleY);
+
+                const subParts = [state.eventDate, state.studioName].filter(Boolean).join('  •  ');
+                ctx.font = `600 ${dateFontSize}px "Inter", sans-serif`;
+                ctx.globalAlpha = 0.85;
+                ctx.fillText(subParts, centerX, subY);
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 9. EKSPOR, CETAK 1 HALAMAN & QR GOOGLE DRIVE
+        // ==========================================
+        function getFinalDataUrl(quality = 0.94) {
+            renderPhotoboothCanvas();
+            return canvas.toDataURL('image/jpeg', quality);
+        }
+
+        function downloadFinalPhoto() {
+            const dataUrl = getFinalDataUrl(0.95);
+            const a = document.createElement('a');
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            a.href = dataUrl;
+            a.download = `Nikon_Photobooth_${stamp}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('File JPG resolusi tinggi berhasil diunduh!', 'success');
+        }
+
+        function printFinalPhoto() {
+            const dataUrl = getFinalDataUrl(0.95);
+            const printImg = document.getElementById('print-image');
+            printImg.onload = () => {
+                window.print();
+            };
+            printImg.src = dataUrl;
+        }
+
+        function printFromQRModal() {
+            printFinalPhoto();
+        }
+
+        function updateGASWebhookUrl(val) {
+            state.gasWebhookUrl = val.trim();
+            saveStudioSettings();
+        }
+
+        function updateGoogleDriveUrl(val) {
+            state.googleDriveUrl = val.trim();
+            const modalInput = document.getElementById('modal-gdrive-input');
+            const sideInput = document.getElementById('input-gdrive-url');
+            if (modalInput && modalInput.value !== state.googleDriveUrl) modalInput.value = state.googleDriveUrl;
+            if (sideInput && sideInput.value !== state.googleDriveUrl) sideInput.value = state.googleDriveUrl;
+            renderQRCodeImage(state.googleDriveUrl || 'https://drive.google.com');
+            saveStudioSettings();
+        }
+
+        function toggleAutoUploadOnFull(checked) {
+            state.autoUploadOnFull = checked;
+            saveStudioSettings();
+        }
+
+        function renderQRCodeImage(url) {
+            const container = document.getElementById('qrcode-container');
+            if (!container) return;
+            container.innerHTML = '';
+            new QRCode(container, {
+                text: url || 'https://drive.google.com',
+                width: 176,
+                height: 176,
+                colorDark: '#000000',
+                colorLight: '#FFFFFF',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        async function uploadToGoogleAppsScript(dataUrl) {
+            const base64Data = dataUrl.split(',')[1];
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            const payload = JSON.stringify({
+                fileName: `Nikon_Photobooth_${stamp}.jpg`,
+                imageBase64: base64Data
+            });
+
+            const res = await fetch(state.gasWebhookUrl, {
+                method: 'POST',
+                redirect: 'follow',
+                credentials: 'omit',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: payload
+            });
+            return await res.json();
+        }
+
+        async function testGASConnection() {
+            if (!state.gasWebhookUrl) {
+                showToast('Masukkan URL Web App Google Apps Script terlebih dahulu.', 'error');
+                return;
+            }
+            showToast('Menguji koneksi ke Google Drive...', 'info');
+            try {
+                const testImg = getFinalDataUrl(0.6);
+                const result = await uploadToGoogleAppsScript(testImg);
+                if (result && result.status === 'success') {
+                    showToast('Koneksi Google Drive Berhasil! File tes terunggah.', 'success');
+                } else {
+                    showToast('Respons tidak dikenali. Pastikan akses Deploy disetel ke "Anyone".', 'error');
+                }
+            } catch (err) {
+                showToast('Gagal terhubung ke Google Apps Script: ' + err.message, 'error');
+            }
+        }
+
+        async function openQRModal(autoUpload = false) {
+            const dataUrl = getFinalDataUrl(0.9);
+            document.getElementById('qr-print-preview-img').src = dataUrl;
+            document.getElementById('modal-gdrive-input').value = state.googleDriveUrl || '';
+            document.getElementById('qr-modal').classList.remove('hidden');
+
+            const initialLink = state.lastUploadedFileUrl || state.googleDriveUrl || 'https://drive.google.com';
+            renderQRCodeImage(initialLink);
+
+            if (state.gasWebhookUrl && (autoUpload || !state.lastUploadedFileUrl)) {
+                const spinner = document.getElementById('qr-uploading-spinner');
+                const statusBox = document.getElementById('qr-drive-status');
+                spinner.classList.remove('hidden');
+                statusBox.textContent = 'Mengunggah foto ke Google Drive...';
+
+                try {
+                    const res = await uploadToGoogleAppsScript(dataUrl);
+                    if (res && res.status === 'success' && res.fileUrl) {
+                        state.lastUploadedFileUrl = res.fileUrl;
+                        document.getElementById('modal-gdrive-input').value = res.fileUrl;
+                        renderQRCodeImage(res.fileUrl);
+                        statusBox.innerHTML = '<span class="text-emerald-400 font-semibold">Berhasil diunggah!</span> Scan QR untuk mengunduh foto ini.';
+                    } else {
+                        statusBox.textContent = 'Gunakan link folder Google Drive di bawah ini.';
+                    }
+                } catch (err) {
+                    statusBox.textContent = 'Gagal unggah otomatis. Pastikan koneksi internet & izin Apps Script aktif.';
+                } finally {
+                    spinner.classList.add('hidden');
+                }
+            }
+        }
+
+        function closeQRModal(resetSession = false) {
+            document.getElementById('qr-modal').classList.add('hidden');
+            if (resetSession) {
+                resetAllSlots();
+                showToast('Sesi direset & siap untuk tamu berikutnya!', 'success');
+            }
+        }
+
+        // ==========================================
+        // 10. MODAL PANDUAN, FLASH & TOAST
+        // ==========================================
+        function openGuideModal() {
+            document.getElementById('guide-modal').classList.remove('hidden');
+        }
+
+        function closeGuideModal() {
+            document.getElementById('guide-modal').classList.add('hidden');
+        }
+
+        function openGASGuideModal() {
+            document.getElementById('gas-guide-modal').classList.remove('hidden');
+        }
+
+        function closeGASGuideModal() {
+            document.getElementById('gas-guide-modal').classList.add('hidden');
+        }
+
+        function copyGASScript() {
+            const codeEl = document.getElementById('gas-script-code');
+            const textarea = document.createElement('textarea');
+            textarea.value = codeEl.textContent;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Kode Google Apps Script disalin ke clipboard!', 'success');
+        }
+
+        function triggerFlashEffect() {
+            const flash = document.getElementById('flash-overlay');
+            flash.classList.remove('flash-active');
+            void flash.offsetWidth;
+            flash.classList.add('flash-active');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                error: 'bg-red-950/95 border-red-500/50 text-red-200',
+                info: 'bg-nikon-panel/95 border-nikon-yellow/50 text-zinc-100'
+            };
+            toast.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
